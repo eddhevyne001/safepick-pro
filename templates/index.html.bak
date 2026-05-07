@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SafePicks Pro — Football Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#060a12; --surface:#0d1525; --surface2:#111c30; --surface3:#162035;
+  --border:rgba(255,255,255,0.06); --border-hi:rgba(99,179,237,0.3);
+  --text:#e2e8f0; --muted:#4a5568; --muted2:#2d3748;
+  --blue:#63b3ed; --green:#68d391; --yellow:#f6ad55; --red:#fc8181; --purple:#b794f4;
+  --mono:'DM Mono',monospace; --sans:'DM Sans',sans-serif; --display:'Syne',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(99,179,237,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(99,179,237,.018) 1px,transparent 1px);
+  background-size:44px 44px;
+}
+#app{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;}
+
+/* ── TOPBAR ── */
+.topbar{
+  padding:14px 24px;border-bottom:1px solid var(--border);
+  background:rgba(6,10,18,.95);backdrop-filter:blur(20px);
+  position:sticky;top:0;z-index:200;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:baseline;gap:8px;margin-right:auto;}
+.brand-name{font-family:var(--display);font-size:20px;font-weight:800;color:var(--blue);letter-spacing:-.5px;}
+.brand-tag{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:2px;border:1px solid var(--muted2);padding:2px 6px;border-radius:3px;text-transform:uppercase;}
+.hstats{display:flex;gap:18px;align-items:center;}
+.hstat{text-align:center;}
+.hstat-v{font-family:var(--mono);font-size:17px;font-weight:500;}
+.hstat-l{font-size:8px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.refresh-btn,.icon-btn{
+  font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:1px;text-transform:uppercase;
+  background:transparent;border:1px solid var(--muted2);color:var(--muted);
+  padding:7px 14px;border-radius:6px;cursor:pointer;transition:all .2s;
+}
+.refresh-btn:hover,.icon-btn:hover{border-color:var(--blue);color:var(--blue);}
+.refresh-btn.loading{opacity:.5;cursor:wait;}
+.last-fetch{font-family:var(--mono);font-size:9px;color:var(--muted);white-space:nowrap;}
+
+/* ── FILTER BAR ── */
+.filterbar{
+  padding:10px 24px;border-bottom:1px solid var(--border);
+  background:rgba(6,10,18,.7);
+  display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+}
+.fg{display:flex;flex-direction:column;gap:3px;}
+.fg label{font-size:8px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;}
+.fsel,.frange{
+  font-family:var(--mono);font-size:11px;padding:5px 9px;
+  border:1px solid var(--muted2);border-radius:6px;
+  background:var(--surface);color:var(--text);outline:none;cursor:pointer;
+  transition:border-color .15s;
+}
+.fsel:hover,.fsel:focus{border-color:var(--blue);}
+.conf-val{font-family:var(--mono);font-size:10px;color:var(--blue);}
+input[type=range]{accent-color:var(--blue);width:90px;cursor:pointer;}
+.filter-sep{width:1px;height:28px;background:var(--border);margin:0 4px;align-self:flex-end;}
+
+/* ── LAYOUT ── */
+.layout{display:grid;grid-template-columns:280px 1fr;gap:0;flex:1;}
+@media(max-width:900px){.layout{grid-template-columns:1fr;}}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  border-right:1px solid var(--border);padding:16px 14px;
+  display:flex;flex-direction:column;gap:10px;
+  max-height:calc(100vh - 110px);overflow-y:auto;position:sticky;top:110px;
+}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--muted2);border-radius:2px;}
+.sec-title{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;padding-bottom:8px;border-bottom:1px solid var(--border);}
+
+.pick-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:12px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;
+}
+.pick-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;}
+.pick-card.HIGH::before{background:var(--green);}
+.pick-card.MEDIUM::before{background:var(--yellow);}
+.pick-card.LOW::before{background:var(--red);}
+.pick-card:hover{border-color:var(--blue);transform:translateX(2px);}
+.pc-league{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
+.pc-teams{font-family:var(--display);font-size:12px;font-weight:700;margin-bottom:5px;line-height:1.3;}
+.pc-mkt{font-family:var(--mono);font-size:9px;color:var(--blue);margin-bottom:5px;}
+.pc-row{display:flex;align-items:baseline;gap:8px;}
+.pc-prob{font-family:var(--mono);font-size:15px;font-weight:500;}
+.pc-odds{font-family:var(--mono);font-size:10px;color:var(--muted);}
+.pc-edge{font-family:var(--mono);font-size:9px;font-weight:500;margin-left:auto;}
+.edge-pos{color:var(--green);}
+.edge-neg{color:var(--muted);}
+
+/* ── MAIN CONTENT ── */
+.content{padding:16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;}
+
+/* ── MATCH CARD ── */
+.mcard{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  cursor:pointer;transition:border-color .2s, box-shadow .2s;overflow:hidden;
+}
+.mcard:hover{border-color:rgba(99,179,237,.35);box-shadow:0 0 0 1px rgba(99,179,237,.08);}
+.mcard-head{
+  padding:10px 14px 8px;display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid var(--border);
+}
+.status-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.status-dot.live{background:var(--green);box-shadow:0 0 0 3px rgba(104,211,145,.18);animation:pulse 1.5s infinite;}
+.status-dot.upcoming{background:var(--muted2);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.league-tag{font-family:var(--mono);font-size:8px;color:var(--muted);background:var(--surface2);padding:3px 7px;border-radius:4px;letter-spacing:1px;text-transform:uppercase;}
+.mcard-time{font-family:var(--mono);font-size:9px;color:var(--muted);margin-left:auto;white-space:nowrap;}
+.safety-badge{font-family:var(--mono);font-size:8px;font-weight:700;padding:2px 7px;border-radius:3px;}
+.badge-HIGH{background:rgba(104,211,145,.12);color:var(--green);border:1px solid rgba(104,211,145,.25);}
+.badge-MEDIUM{background:rgba(246,173,85,.1);color:var(--yellow);border:1px solid rgba(246,173,85,.2);}
+.badge-LOW{background:rgba(252,129,129,.1);color:var(--red);border:1px solid rgba(252,129,129,.2);}
+
+.mcard-body{padding:12px 14px 8px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;}
+.team-side{display:flex;flex-direction:column;gap:2px;}
+.team-side.away{text-align:right;}
+.team-name{font-family:var(--display);font-size:14px;font-weight:700;}
+.team-meta{font-family:var(--mono);font-size:8px;color:var(--blue);}
+.vs-block{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.vs-lbl{font-family:var(--mono);font-size:8px;color:var(--muted);}
+.score-pred{font-family:var(--display);font-size:19px;font-weight:800;letter-spacing:-.5px;}
+.score-sub{font-family:var(--mono);font-size:7px;color:var(--muted);}
+
+.xg-strip{display:flex;justify-content:space-between;align-items:center;padding:0 14px 8px;}
+.xg-val{font-family:var(--mono);font-size:10px;color:var(--blue);}
+.xg-lbl{font-family:var(--mono);font-size:7px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+
+/* Prob bar */
+.pbar-wrap{padding:0 14px 8px;}
+.pbar{height:5px;border-radius:3px;display:flex;overflow:hidden;gap:1px;}
+.pbar-seg{height:100%;transition:width .6s;}
+.pbar-lbls{display:flex;justify-content:space-between;margin-top:4px;}
+.pbar-lbl{font-family:var(--mono);font-size:9px;}
+
+/* Market chips */
+.chips-row{display:flex;gap:5px;padding:6px 14px 10px;flex-wrap:wrap;}
+.chip{
+  display:flex;align-items:center;gap:5px;padding:4px 9px;
+  border-radius:5px;border:1px solid var(--border);background:var(--surface2);
+  font-family:var(--mono);font-size:9px;transition:.15s;
+}
+.chip.rec{border-color:rgba(104,211,145,.35);background:rgba(104,211,145,.04);}
+.chip.val{border-color:rgba(99,179,237,.35);background:rgba(99,179,237,.04);}
+.chip-name{color:var(--muted);}
+.chip-prob{font-weight:500;}
+.chip-odds{color:var(--muted);font-size:8px;}
+.chip-edge{color:var(--green);font-size:8px;font-weight:500;}
+.chip-rec-dot{color:var(--green);font-size:8px;}
+
+/* Injury strip */
+.inj-strip{display:flex;gap:5px;padding:4px 14px 10px;flex-wrap:wrap;}
+.itag{font-family:var(--mono);font-size:8px;padding:2px 6px;border-radius:3px;}
+.itag-inj{color:var(--yellow);background:rgba(246,173,85,.07);border:1px solid rgba(246,173,85,.18);}
+.itag-sus{color:var(--red);background:rgba(252,129,129,.07);border:1px solid rgba(252,129,129,.18);}
+
+/* ── MODAL ── */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(6,10,18,.93);z-index:500;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:20px;overflow-y:auto;backdrop-filter:blur(10px);
+}
+.modal{
+  background:var(--surface);border:1px solid var(--border-hi);border-radius:16px;
+  width:100%;max-width:800px;margin:auto;animation:slide-up .25s ease;overflow:hidden;
+}
+@keyframes slide-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.modal-hero{padding:24px 26px 18px;background:var(--surface2);border-bottom:1px solid var(--border);position:relative;}
+.modal-close{position:absolute;top:18px;right:20px;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;transition:color .15s;}
+.modal-close:hover{color:var(--text);}
+.modal-league-tag{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;}
+.modal-title{font-family:var(--display);font-size:24px;font-weight:800;letter-spacing:-.5px;margin-bottom:3px;}
+.modal-sub{font-family:var(--mono);font-size:9px;color:var(--muted);}
+.modal-probs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:18px;}
+.mprob{text-align:center;padding:12px 8px;background:var(--bg);border-radius:8px;border:1px solid var(--border);}
+.mprob-pct{font-family:var(--display);font-size:26px;font-weight:800;}
+.mprob-lbl{font-family:var(--mono);font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px;}
+.mprob-odds{font-family:var(--mono);font-size:9px;color:var(--blue);margin-top:2px;}
+
+.modal-body{padding:18px 26px;}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:18px;}
+.tab{font-family:var(--mono);font-size:9px;letter-spacing:1px;text-transform:uppercase;padding:9px 14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all .15s;}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue);}
+.tab:hover:not(.active){color:var(--text);}
+
+/* ── Markets table ── */
+.stitle{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.mkt-tbl{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:10px;margin-bottom:18px;}
+.mkt-tbl tr{border-bottom:1px solid var(--border);}
+.mkt-tbl tr:last-child{border-bottom:none;}
+.mkt-tbl td{padding:7px 5px;vertical-align:middle;}
+.mkt-name{font-size:11px;color:var(--text);}
+.mkt-bar-td{width:100px;}
+.mbar{height:3px;background:var(--muted2);border-radius:2px;overflow:hidden;}
+.mbar-fill{height:100%;border-radius:2px;}
+.mkt-pct{text-align:right;font-weight:500;}
+.mkt-odds{text-align:right;color:var(--muted);}
+.mkt-edge{text-align:right;font-size:8px;}
+.mkt-rec{text-align:center;}
+.rec-pill{display:inline-block;background:rgba(104,211,145,.12);color:var(--green);border:1px solid rgba(104,211,145,.25);padding:1px 5px;border-radius:2px;font-size:7px;letter-spacing:.5px;}
+.val-pill{display:inline-block;background:rgba(99,179,237,.1);color:var(--blue);border:1px solid rgba(99,179,237,.2);padding:1px 5px;border-radius:2px;font-size:7px;letter-spacing:.5px;}
+.group-hdr{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;padding:10px 0 6px;border-bottom:1px solid var(--border);margin-bottom:2px;}
+
+/* ── Scoreline matrix ── */
+.matrix-wrap{overflow-x:auto;margin-bottom:18px;}
+.matrix-tbl{border-collapse:separate;border-spacing:3px;font-family:var(--mono);font-size:9px;}
+.matrix-tbl td{text-align:center;padding:5px 3px;min-width:48px;border-radius:4px;}
+.matrix-hdr{color:var(--muted);font-weight:500;background:transparent!important;}
+.score-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:18px;}
+.score-cell{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center;}
+.score-val{font-family:var(--display);font-size:15px;font-weight:800;}
+.score-pct{font-family:var(--mono);font-size:8px;color:var(--muted);}
+.score-res{font-size:7px;margin-top:2px;}
+
+/* ── Tactical ── */
+.tac-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
+@media(max-width:600px){.tac-grid{grid-template-columns:1fr;}}
+.tac-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:13px;}
+.tac-team{font-family:var(--mono);font-size:8px;font-weight:700;color:var(--blue);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;}
+.tac-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:10px;}
+.tac-lbl{color:var(--muted);font-size:9px;}
+.tac-val{font-family:var(--mono);font-weight:500;}
+.press-wrap{margin:8px 0 6px;}
+.press-lbl{font-size:8px;color:var(--muted);margin-bottom:3px;}
+.press-bar{height:3px;background:var(--muted2);border-radius:2px;overflow:hidden;}
+.press-fill{height:100%;background:var(--blue);border-radius:2px;}
+.styles{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;}
+.style-tag{font-family:var(--mono);font-size:7px;padding:2px 5px;border-radius:3px;background:rgba(99,179,237,.07);border:1px solid rgba(99,179,237,.12);color:var(--blue);text-transform:uppercase;letter-spacing:.5px;}
+.clash-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:13px;margin-bottom:14px;}
+.clash-row{font-size:11px;padding:4px 0;border-bottom:1px solid var(--border);display:flex;gap:8px;}
+.clash-row:last-child{border-bottom:none;}
+.clash-arrow{color:var(--blue);flex-shrink:0;}
+.xg-trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.xg-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center;}
+.xg-big{font-family:var(--mono);font-size:18px;font-weight:500;color:var(--blue);}
+.xg-l{font-size:8px;color:var(--muted);margin-top:2px;}
+
+/* ── Injuries ── */
+.inj-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+@media(max-width:600px){.inj-grid{grid-template-columns:1fr;}}
+.inj-col{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;}
+.inj-team-name{font-family:var(--mono);font-size:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;}
+.inj-row{display:flex;justify-content:space-between;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--border);font-size:10px;gap:8px;}
+.inj-row:last-child{border-bottom:none;}
+.inj-name{color:var(--text);}
+.inj-meta{font-family:var(--mono);font-size:8px;text-align:right;flex-shrink:0;}
+.inj-injured{color:var(--yellow);}
+.inj-suspended{color:var(--red);}
+.venue-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:13px;display:flex;gap:20px;flex-wrap:wrap;margin-bottom:14px;}
+.venue-item .vl{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.venue-item .vv{font-family:var(--mono);font-size:11px;margin-top:2px;}
+.no-data{font-family:var(--mono);font-size:10px;color:var(--muted);padding:16px 0;}
+
+/* ── AI tab ── */
+.ai-desc{font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:14px;line-height:1.6;}
+.ai-btn{
+  width:100%;padding:13px;border-radius:8px;border:1px solid var(--blue);
+  background:transparent;color:var(--blue);font-family:var(--display);
+  font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  cursor:pointer;transition:all .2s;
+}
+.ai-btn:hover:not(:disabled){background:var(--blue);color:var(--bg);}
+.ai-btn:disabled{opacity:.5;cursor:wait;}
+.ai-out{
+  margin-top:14px;padding:16px;background:var(--surface2);
+  border:1px solid var(--border-hi);border-radius:8px;
+  font-size:12px;line-height:1.85;color:var(--text);white-space:pre-wrap;
+  font-family:var(--sans);
+}
+
+/* ── States ── */
+.loading-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;gap:14px;}
+.spinner{width:32px;height:32px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;}
+.empty-state{padding:60px 20px;text-align:center;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:1px;}
+.error-bar{padding:8px 24px;background:rgba(252,129,129,.07);border-bottom:1px solid rgba(252,129,129,.18);font-family:var(--mono);font-size:9px;color:var(--red);letter-spacing:1px;}
+
+/* Scrollbars */
+.content::-webkit-scrollbar{width:3px;}
+.content::-webkit-scrollbar-thumb{background:var(--muted2);}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const S = {
+  predictions: [], loading: false, error: null,
+  leagueFilter:'All', marketFocus:'All', safetyFilter:'All',
+  minConf: 40, sortBy:'confidence',
+  leagues:['All'],
+  stats:{total:0,high_conf:0,value_bets:0,avg_conf:0,last_fetched:null},
+  selected:null, activeTab:'markets',
+  aiCache:{}, analyzing:false,
+};
+function set(patch){ Object.assign(S,patch); render(); }
+
+// ── API calls ─────────────────────────────────────────────────────────────────
+async function loadData(){
+  set({loading:true,error:null});
+  try{
+    const [predsRes, leaguesRes, statsRes] = await Promise.all([
+      fetch(`/api/predictions?league=${encodeURIComponent(S.leagueFilter)}&market=${S.marketFocus}&safety=${S.safetyFilter}&min_conf=${S.minConf}&sort=${S.sortBy}`),
+      fetch('/api/leagues'),
+      fetch('/api/stats'),
+    ]);
+    const [predsData, leaguesData, statsData] = await Promise.all([predsRes.json(), leaguesRes.json(), statsRes.json()]);
+    set({predictions: predsData.results, leagues: leaguesData, stats: statsData, loading:false});
+  }catch(e){
+    set({loading:false, error:e.message});
+  }
+}
+
+async function manualRefresh(){
+  set({loading:true});
+  try{
+    await fetch('/api/refresh',{method:'POST'});
+    await loadData();
+  }catch(e){ set({loading:false,error:e.message}); }
+}
+
+async function runAI(predId){
+  if(S.aiCache[predId]) return;
+  set({analyzing:true});
+  try{
+    const res = await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prediction_id:predId})});
+    const data = await res.json();
+    const cache = {...S.aiCache,[predId]: data.analysis || data.error || 'No response.'};
+    set({analyzing:false, aiCache:cache});
+  }catch(e){
+    const cache = {...S.aiCache,[predId]:'Error: '+e.message};
+    set({analyzing:false, aiCache:cache});
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function fmtTime(d){ try{ return new Date(d).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lagos'}); }catch{return '--:--';} }
+function fmtDate(d){ try{ return new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Africa/Lagos'}); }catch{return '';} }
+
+function safetyColor(s){ return {HIGH:' style="color:var(--green)"',MEDIUM:' style="color:var(--yellow)"',LOW:' style="color:var(--red)"'}[s]||''; }
+function probColor(v){ if(v>=70) return 'var(--green)'; if(v>=55) return 'var(--blue)'; if(v>=40) return 'var(--yellow)'; return 'var(--red)'; }
+function matrixAlpha(p){ return Math.min(.9, p/14); }
+
+function bestPicks(){
+  const picks=[];
+  for(const p of S.predictions){
+    const mkts = p._markets||[];
+    const top = mkts.find(m=>m.is_value&&m.odds) || mkts.find(m=>m.prob>=60);
+    if(top) picks.push({pred:p,mkt:top});
+  }
+  return picks.sort((a,b)=>(b.mkt.edge||0)-(a.mkt.edge||0)).slice(0,9);
+}
+
+// ── Render: Sidebar pick card ─────────────────────────────────────────────────
+function rPickCard(pk){
+  const e=pk.pred.event||{};
+  const m=pk.mkt;
+  const s=pk.pred._safety||'LOW';
+  const edgeCls = m.edge>0?'edge-pos':'edge-neg';
+  return `<div class="pick-card ${s}" onclick="openModal(${pk.pred.id})">
+    <div class="pc-league">${(e.league||{}).name||''}</div>
+    <div class="pc-teams">${e.home_team||''} <span style="color:var(--muted);font-weight:400;font-size:10px">vs</span> ${e.away_team||''}</div>
+    <div class="pc-mkt">▶ ${m.label}</div>
+    <div class="pc-row">
+      <span class="pc-prob" ${safetyColor(s)}>${m.prob.toFixed(0)}%</span>
+      ${m.odds?`<span class="pc-odds">@${m.odds}</span>`:''}
+      ${m.edge!==null?`<span class="pc-edge ${edgeCls}">${m.edge>0?'+':''}${m.edge.toFixed(1)}%</span>`:''}
+    </div>
+  </div>`;
+}
+
+// ── Render: Match card ────────────────────────────────────────────────────────
+function rMatchCard(p){
+  const e=p.event||{};
+  const mkts=p._markets||[];
+  const top3=mkts.slice(0,3);
+  const inj=e.unavailable_players||{};
+  const allInj=[...(inj.home||[]).map(x=>({...x,side:'H'})),...(inj.away||[]).map(x=>({...x,side:'A'}))];
+  const hc=e.home_coach||{}; const ac=e.away_coach||{};
+  const hw=p.prob_home_win||0; const dw=p.prob_draw||0; const aw=p.prob_away_win||0;
+  const live=e.status==='inprogress';
+
+  return `<div class="mcard" onclick="openModal(${p.id})">
+    <div class="mcard-head">
+      <div class="status-dot ${live?'live':'upcoming'}"></div>
+      <span class="league-tag">${(e.league||{}).name||'FOOTBALL'}</span>
+      ${e.venue?`<span style="font-family:var(--mono);font-size:8px;color:var(--muted)">${e.venue.city}</span>`:''}
+      <span class="mcard-time">${fmtDate(e.event_date)} · ${fmtTime(e.event_date)}</span>
+      <span class="safety-badge badge-${p._safety||'LOW'}">${p._safety||'LOW'}</span>
+    </div>
+    <div class="mcard-body">
+      <div class="team-side">
+        <div class="team-name">${e.home_team||''}</div>
+        ${hc.preferred_formation?`<div class="team-meta">${hc.preferred_formation}</div>`:''}
+      </div>
+      <div class="vs-block">
+        <div class="vs-lbl">VS</div>
+        <div class="score-pred">${p.most_likely_score||'?-?'}</div>
+        <div class="score-sub">predicted</div>
+      </div>
+      <div class="team-side away">
+        <div class="team-name">${e.away_team||''}</div>
+        ${ac.preferred_formation?`<div class="team-meta">${ac.preferred_formation}</div>`:''}
+      </div>
+    </div>
+    <div class="xg-strip">
+      <span class="xg-val">${(p.expected_home_goals||0).toFixed(2)} xG</span>
+      <span class="xg-lbl">Expected Goals</span>
+      <span class="xg-val">${(p.expected_away_goals||0).toFixed(2)} xG</span>
+    </div>
+    <div class="pbar-wrap">
+      <div class="pbar">
+        <div class="pbar-seg" style="width:${hw.toFixed(1)}%;background:var(--blue)"></div>
+        <div class="pbar-seg" style="width:${dw.toFixed(1)}%;background:var(--purple)"></div>
+        <div class="pbar-seg" style="width:${aw.toFixed(1)}%;background:var(--yellow)"></div>
+      </div>
+      <div class="pbar-lbls">
+        <span class="pbar-lbl" style="color:var(--blue)">${hw.toFixed(0)}%</span>
+        <span class="pbar-lbl" style="color:var(--purple)">${dw.toFixed(0)}%</span>
+        <span class="pbar-lbl" style="color:var(--yellow)">${aw.toFixed(0)}%</span>
+      </div>
+    </div>
+    <div class="chips-row">
+      ${top3.map(m=>{
+        const c=probColor(m.prob);
+        return `<div class="chip${m.is_rec?' rec':''}${m.is_value?' val':''}">
+          <span class="chip-name">${m.label}</span>
+          <span class="chip-prob" style="color:${c}">${m.prob.toFixed(0)}%</span>
+          ${m.odds?`<span class="chip-odds">@${m.odds}</span>`:''}
+          ${m.is_value?`<span class="chip-edge">+${m.edge.toFixed(0)}%▲</span>`:''}
+          ${m.is_rec?`<span class="chip-rec-dot">✓</span>`:''}
+        </div>`;
+      }).join('')}
+    </div>
+    ${allInj.length?`<div class="inj-strip">
+      ${allInj.slice(0,5).map(pl=>`<span class="itag ${pl.status==='suspended'?'itag-sus':'itag-inj'}">⚑ ${pl.name}</span>`).join('')}
+      ${allInj.length>5?`<span class="itag itag-inj">+${allInj.length-5} more</span>`:''}
+    </div>`:''}
+  </div>`;
+}
+
+// ── Render: Modal ─────────────────────────────────────────────────────────────
+function rModal(){
+  if(!S.selected) return '';
+  const p=S.selected; const e=p.event||{};
+  const mkts=p._markets||[];
+  const scorelines=p._scorelines||[];
+  const inj=e.unavailable_players||{};
+  const homeInj=inj.home||[]; const awayInj=inj.away||[];
+  const hc=e.home_coach||{}; const ac=e.away_coach||{};
+  const hw=p.prob_home_win||0; const dw=p.prob_draw||0; const aw=p.prob_away_win||0;
+  const aiText=S.aiCache[p.id];
+  const t=S.activeTab;
+
+  // Group markets
+  const groups={};
+  for(const m of mkts){ if(!groups[m.group]) groups[m.group]=[]; groups[m.group].push(m); }
+
+  let tabContent='';
+
+  if(t==='markets'){
+    tabContent=Object.entries(groups).map(([grp,ms])=>`
+      <div class="group-hdr">${grp}</div>
+      <table class="mkt-tbl">
+        ${ms.map(m=>{
+          const c=probColor(m.prob);
+          return `<tr>
+            <td class="mkt-name">${m.label}</td>
+            <td class="mkt-bar-td"><div class="mbar"><div class="mbar-fill" style="width:${Math.min(m.prob,100)}%;background:${c}"></div></div></td>
+            <td class="mkt-pct" style="color:${c}">${m.prob.toFixed(1)}%</td>
+            <td class="mkt-odds">${m.odds?`@${m.odds}`:'—'}</td>
+            <td class="mkt-edge" style="color:${m.edge>0?'var(--green)':'var(--muted)'}">${m.edge!==null?(m.edge>0?'+':'')+m.edge.toFixed(1)+'%':'—'}</td>
+            <td class="mkt-rec">${m.is_rec?'<span class="rec-pill">REC</span>':''} ${m.is_value?'<span class="val-pill">VALUE</span>':''}</td>
+          </tr>`;
+        }).join('')}
+      </table>`).join('');
+  }
+
+  if(t==='scorelines'){
+    const top10=scorelines.slice(0,10);
+    const max5=5; // 0-4 goals each axis for matrix
+    const resColor={'H':'var(--blue)','A':'var(--yellow)','D':'var(--purple)'};
+    tabContent=`
+      <div class="stitle">Poisson Probability Matrix (xG ${(p.expected_home_goals||0).toFixed(2)} — ${(p.expected_away_goals||0).toFixed(2)})</div>
+      <div class="matrix-wrap">
+        <table class="matrix-tbl">
+          <thead><tr>
+            <td class="matrix-hdr" style="padding:5px 8px;">H\\A</td>
+            ${[0,1,2,3,4].map(a=>`<td class="matrix-hdr" style="text-align:center;padding:5px 8px;">${a}</td>`).join('')}
+          </tr></thead>
+          <tbody>
+            ${[0,1,2,3,4].map(h=>`<tr>
+              <td class="matrix-hdr" style="padding:5px 8px;font-weight:500">${h}</td>
+              ${[0,1,2,3,4].map(a=>{
+                const cell=scorelines.find(c=>c.h===h&&c.a===a);
+                const pr=cell?cell.prob:0;
+                const alpha=matrixAlpha(pr);
+                const isTop=pr===Math.max(...scorelines.map(c=>c.prob));
+                return `<td style="text-align:center;background:rgba(99,179,237,${alpha});border-radius:4px;padding:6px;${isTop?'font-weight:700;color:#fff;':''}">${pr.toFixed(1)}%</td>`;
+              }).join('')}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="stitle" style="margin-top:16px">Top 10 Most Likely Scorelines</div>
+      <div class="score-grid">
+        ${top10.map(c=>`<div class="score-cell">
+          <div class="score-val" style="color:${resColor[c.result]||'var(--text)'}">${c.score}</div>
+          <div class="score-pct">${c.prob.toFixed(1)}%</div>
+          <div class="score-res" style="color:${resColor[c.result]||'var(--muted)'}">${c.result==='H'?'Home':'c.result'==='A'?'Away':'Draw'}</div>
+        </div>`).join('')}
+      </div>`;
+  }
+
+  if(t==='tactical'){
+    function rCoach(coach,team,color){
+      if(!coach.name) return `<div class="tac-card"><div class="tac-team" style="color:${color}">${team}</div><div class="no-data">No tactical data available</div></div>`;
+      const press=(coach.pressing_intensity||0)*100;
+      const profColor={attacking:'var(--green)',balanced:'var(--blue)',defensive:'var(--red)'}[coach.profile]||'var(--muted)';
+      return `<div class="tac-card">
+        <div class="tac-team" style="color:${color}">${team}</div>
+        <div class="tac-row"><span class="tac-lbl">Manager</span><span class="tac-val">${coach.name}</span></div>
+        <div class="tac-row"><span class="tac-lbl">Formation</span><span class="tac-val" style="color:var(--blue)">${coach.preferred_formation||'—'}</span></div>
+        <div class="tac-row"><span class="tac-lbl">Profile</span><span class="tac-val" style="color:${profColor};text-transform:capitalize">${coach.profile||'—'}</span></div>
+        <div class="tac-row"><span class="tac-lbl">Def. Line</span><span class="tac-val;text-transform:capitalize">${coach.defensive_line||'—'}</span></div>
+        <div class="press-wrap">
+          <div class="press-lbl">Pressing Intensity — ${press.toFixed(0)}%</div>
+          <div class="press-bar"><div class="press-fill" style="width:${press.toFixed(0)}%"></div></div>
+        </div>
+        <div class="styles">${(coach.top_styles||[]).map(s=>`<span class="style-tag">${s.replace(/_/g,' ')}</span>`).join('')}</div>
+      </div>`;
+    }
+    const clashInsights=[];
+    const hs=hc.top_styles||[]; const as_=ac.top_styles||[];
+    if(hs.includes('high_press')&&as_.includes('low_block')) clashInsights.push('High press vs low block — expect cagey first half, may open up late.');
+    if(hs.includes('tiki_taka')||as_.includes('tiki_taka')) clashInsights.push('Possession-heavy style — lower tempo, BTTS risk reduced.');
+    if(hs.includes('gegenpressing')||as_.includes('gegenpressing')) clashInsights.push('Gegenpressing — high intensity, turnovers and transition goals likely.');
+    if(hs.includes('wing_play')) clashInsights.push('Wing play prominent — expect corners, crosses, set-piece opportunities.');
+    if(hs.includes('park_the_bus')||as_.includes('park_the_bus')) clashInsights.push('Bus-parking tactics — Under 2.5 favoured; BTTS chances reduced.');
+    if(hc.profile==='attacking'&&ac.profile==='defensive') clashInsights.push('Attacking vs defensive profile — home xG advantage likely to be significant.');
+    if(!clashInsights.length) clashInsights.push('No significant style clash — balanced tactical encounter expected.');
+    const hxg=p.expected_home_goals||0; const axg=p.expected_away_goals||0;
+    tabContent=`
+      <div class="stitle">Playing Style & Formations</div>
+      <div class="tac-grid">${rCoach(hc,e.home_team,'var(--blue)')}${rCoach(ac,e.away_team,'var(--yellow)')}</div>
+      <div class="stitle">Tactical Clash Analysis</div>
+      <div class="clash-box">${clashInsights.map(i=>`<div class="clash-row"><span class="clash-arrow">→</span><span>${i}</span></div>`).join('')}</div>
+      <div class="stitle">xG Summary</div>
+      <div class="xg-trio">
+        <div class="xg-card"><div class="xg-big">${hxg.toFixed(2)}</div><div class="xg-l">Home xG</div></div>
+        <div class="xg-card"><div class="xg-big">${(hxg+axg).toFixed(2)}</div><div class="xg-l">Total xG</div></div>
+        <div class="xg-card"><div class="xg-big">${axg.toFixed(2)}</div><div class="xg-l">Away xG</div></div>
+      </div>`;
+  }
+
+  if(t==='injuries'){
+    tabContent=`
+      <div class="stitle">Squad Availability</div>
+      ${(homeInj.length===0&&awayInj.length===0)?'<div class="no-data">No injury or suspension data for this match.</div>':`
+      <div class="inj-grid">
+        <div class="inj-col">
+          <div class="inj-team-name" style="color:var(--blue)">${e.home_team||''} — ${homeInj.length} absent</div>
+          ${homeInj.length===0?'<div class="no-data">Full squad available</div>':homeInj.map(pl=>`<div class="inj-row">
+            <span class="inj-name">${pl.name}</span>
+            <div class="inj-meta ${pl.status==='suspended'?'inj-suspended':'inj-injured'}">
+              ${pl.status}${pl.expected_return?'<br>ret '+pl.expected_return.slice(5):''}
+              ${pl.reason?'<br>'+pl.reason.slice(0,30):''}
+            </div>
+          </div>`).join('')}
+        </div>
+        <div class="inj-col">
+          <div class="inj-team-name" style="color:var(--yellow)">${e.away_team||''} — ${awayInj.length} absent</div>
+          ${awayInj.length===0?'<div class="no-data">Full squad available</div>':awayInj.map(pl=>`<div class="inj-row">
+            <span class="inj-name">${pl.name}</span>
+            <div class="inj-meta ${pl.status==='suspended'?'inj-suspended':'inj-injured'}">
+              ${pl.status}${pl.expected_return?'<br>ret '+pl.expected_return.slice(5):''}
+              ${pl.reason?'<br>'+pl.reason.slice(0,30):''}
+            </div>
+          </div>`).join('')}
+        </div>
+      </div>`}
+      ${e.venue?`
+      <div class="stitle" style="margin-top:14px">Venue</div>
+      <div class="venue-box">
+        ${[{l:'Stadium',v:e.venue.name},{l:'City',v:e.venue.city},{l:'Country',v:e.venue.country},{l:'Capacity',v:(e.venue.capacity||0).toLocaleString()}]
+          .map(x=>`<div class="venue-item"><div class="vl">${x.l}</div><div class="vv">${x.v||'—'}</div></div>`).join('')}
+      </div>`:''}`;
+  }
+
+  if(t==='ai'){
+    tabContent=`
+      <div class="ai-desc">Claude AI analyses this match using the CatBoost model output + live web search for current form, league position, recent results, and team news.</div>
+      <button class="ai-btn" onclick="runAI(${p.id})" ${S.analyzing?'disabled':''}>
+        ${S.analyzing?'⚙ Generating analysis…':aiText?'↻ Regenerate':'🤖 Generate AI Deep Analysis'}
+      </button>
+      ${aiText?`<div class="ai-out">${aiText}</div>`:''}`;
+  }
+
+  const TABS=['markets','scorelines','tactical','injuries','ai'];
+  const LABELS={markets:'Markets',scorelines:'Scorelines',tactical:'Tactical',injuries:'Injuries & Venue',ai:'AI Analysis'};
+
+  return `<div class="modal-bg" onclick="set({selected:null})">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-hero">
+        <button class="modal-close" onclick="set({selected:null})">✕</button>
+        <div class="modal-league-tag">${(e.league||{}).name||''} · Round ${e.round_number||''} · ${fmtDate(e.event_date)} ${fmtTime(e.event_date)}</div>
+        <div class="modal-title">${e.home_team||''} <span style="color:var(--muted);font-weight:400">vs</span> ${e.away_team||''}</div>
+        <div class="modal-sub">${e.venue?`${e.venue.name}, ${e.venue.city} · `:''}Model ${p.model_version||'v5.0'} · Conf ${(p.confidence||0).toFixed(1)}%</div>
+        <div class="modal-probs">
+          <div class="mprob"><div class="mprob-pct" style="color:var(--blue)">${hw.toFixed(0)}%</div><div class="mprob-lbl">Home Win</div>${e.odds_home?`<div class="mprob-odds">@${e.odds_home}</div>`:''}</div>
+          <div class="mprob"><div class="mprob-pct" style="color:var(--purple)">${dw.toFixed(0)}%</div><div class="mprob-lbl">Draw</div>${e.odds_draw?`<div class="mprob-odds">@${e.odds_draw}</div>`:''}</div>
+          <div class="mprob"><div class="mprob-pct" style="color:var(--yellow)">${aw.toFixed(0)}%</div><div class="mprob-lbl">Away Win</div>${e.odds_away?`<div class="mprob-odds">@${e.odds_away}</div>`:''}</div>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">${TABS.map(t=>`<div class="tab${S.activeTab===t?' active':''}" onclick="set({activeTab:'${t}'})">${LABELS[t]}</div>`).join('')}</div>
+        ${tabContent}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Master render ─────────────────────────────────────────────────────────────
+function render(){
+  const picks=bestPicks();
+  const preds=S.predictions;
+  const st=S.stats;
+  const lastFetch=st.last_fetched?new Date(st.last_fetched).toLocaleString('en-GB',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'Never';
+
+  document.getElementById('app').innerHTML=`
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand-name">SafePicks</span>
+        <span class="brand-tag">v2.0 · BSD CatBoost · Auto-refresh</span>
+      </div>
+      <div class="hstats">
+        <div class="hstat"><div class="hstat-v" style="color:var(--blue)">${st.total||preds.length}</div><div class="hstat-l">Fixtures</div></div>
+        <div class="hstat"><div class="hstat-v" style="color:var(--green)">${st.high_conf||0}</div><div class="hstat-l">High Conf</div></div>
+        <div class="hstat"><div class="hstat-v" style="color:var(--blue)">${st.value_bets||0}</div><div class="hstat-l">Value Bets</div></div>
+        <div class="hstat"><div class="hstat-v" style="color:var(--purple)">${st.avg_conf||0}%</div><div class="hstat-l">Avg Conf</div></div>
+      </div>
+      <div class="topbar-right">
+        <span class="last-fetch">Updated: ${lastFetch}</span>
+        <button class="refresh-btn${S.loading?' loading':''}" onclick="manualRefresh()">${S.loading?'Loading…':'↻ Refresh'}</button>
+      </div>
+    </div>
+
+    <div class="filterbar">
+      <div class="fg">
+        <label>League</label>
+        <select class="fsel" onchange="set({leagueFilter:this.value});loadData()">
+          ${S.leagues.map(l=>`<option value="${l}"${S.leagueFilter===l?' selected':''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fg">
+        <label>Market Focus</label>
+        <select class="fsel" onchange="set({marketFocus:this.value});loadData()">
+          ${[['All','All Markets'],['home_win','Home Win'],['away_win','Away Win'],['over_15','Over 1.5'],['over_25','Over 2.5'],['over_35','Over 3.5'],['btts_yes','BTTS Yes'],['dc_1x','DC 1X'],['dc_x2','DC X2'],['under_25','Under 2.5']]
+            .map(([v,l])=>`<option value="${v}"${S.marketFocus===v?' selected':''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fg">
+        <label>Safety</label>
+        <select class="fsel" onchange="set({safetyFilter:this.value});loadData()">
+          ${[['All','All'],['High','High (65%+)'],['Medium','Medium (50–65%)']]
+            .map(([v,l])=>`<option value="${v}"${S.safetyFilter===v?' selected':''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fg">
+        <label>Sort By</label>
+        <select class="fsel" onchange="set({sortBy:this.value});loadData()">
+          ${[['confidence','Confidence'],['over25','Over 2.5'],['btts','BTTS'],['value','Value Edge'],['time','Kickoff Time']]
+            .map(([v,l])=>`<option value="${v}"${S.sortBy===v?' selected':''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fg">
+        <label>Min Confidence: <span class="conf-val">${S.minConf}%</span></label>
+        <input type="range" min="30" max="70" value="${S.minConf}" oninput="set({minConf:+this.value})" onchange="loadData()"/>
+      </div>
+    </div>
+
+    ${S.error?`<div class="error-bar">⚠ Error: ${S.error} — Check your BSD API key or network.</div>`:''}
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sec-title">Best Value Picks</div>
+        ${picks.length===0?'<div style="font-family:var(--mono);font-size:9px;color:var(--muted)">No value picks with current filters.</div>':picks.map(rPickCard).join('')}
+      </aside>
+      <main class="content">
+        ${S.loading?`<div class="loading-state"><div class="spinner"></div><div class="loading-text">Loading predictions…</div></div>`:
+          preds.length===0?'<div class="empty-state">No matches found. Try adjusting the filters.</div>':
+          preds.map(rMatchCard).join('')}
+      </main>
+    </div>
+
+    ${S.selected?rModal():''}
+  `;
+}
+
+// ── Open modal ────────────────────────────────────────────────────────────────
+function openModal(predId){
+  const p=S.predictions.find(x=>x.id===predId);
+  if(p) set({selected:p,activeTab:'markets'});
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+render();
+loadData();
+</script>
+</body>
+</html>
